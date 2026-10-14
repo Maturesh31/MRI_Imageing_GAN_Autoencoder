@@ -110,3 +110,25 @@ def plot_roc_curve(y_true, y_prob, auc_score, save_path):
     plt.savefig(save_path, dpi=300)
     plt.close()
     print(f"[INFO] ROC curve saved to {save_path}")
+
+def cache_key(train_files, **params):
+    """Fingerprint of the training subjects + settings, so stale per-fold models are never reused."""
+    import hashlib
+    names = sorted(os.path.basename(p) for p in train_files)
+    payload = json.dumps({"subjects": names, "params": params}, sort_keys=True, default=str)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+def load_cached_model(model, path, key, device):
+    """Load a cached state_dict only if it was trained on the same subjects and settings."""
+    if os.path.exists(path):
+        ckpt = torch.load(path, map_location=device)
+        if isinstance(ckpt, dict) and ckpt.get("key") == key:
+            model.load_state_dict(ckpt["state_dict"])
+            print(f"[INFO] Reusing cached model {path}")
+            return True
+        print(f"[INFO] Cached model {path} is stale (different subjects/settings); retraining.")
+    return False
+
+def save_cached_model(model, path, key):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    torch.save({"key": key, "state_dict": model.state_dict()}, path)

@@ -15,22 +15,30 @@ The study systematically evaluates the individual and combined impact of GAN-bas
 
 ---
 
-## Complete Experimental Results Comparison
+## Evaluation Protocol (v2)
 
-| Metric | E0 (Baseline CNN) | E1 (GAN + CNN) | E2 (Autoencoder + CNN) | E3 (AE + GAN + CNN) |
+All four experiments share exactly the same protocol; they differ only in AE/GAN processing.
+
+- **5-fold subject-wise stratified cross-validation** (`cv_folds.pkl`; one mid-sagittal slice per subject).
+- In each fold, **15% of the training subjects form a validation set**. It is used for early stopping and for the Youden decision threshold. The test fold is used only once, for the final metrics.
+- **AE and GAN are trained per fold on that fold's training subjects only.** The models are cached in `results/cache/` and keyed by subject list and settings, so E3 reuses the same AE as E2 and the same GAN as E1, and stale models are never reused.
+- Metrics are reported as **mean ± std over folds** (`python compare_results.py` → `results/ablation_table.md`).
+
+### Changes from v1
+| Area | v1 | v2 |
+|---|---|---|
+| Model selection / threshold | Tuned on the test set | Tuned on a validation split |
+| Evaluation | Single 80/20 split | 5-fold CV, mean ± std |
+| Intensity normalization | Per-slice min-max | Robust 0.5–99.5 percentile scaling |
+| Augmentation | Included horizontal flip (front/back swap on sagittal slices) | No flip |
+| Autoencoder | Plain bottleneck AE, MSE, 6 epochs | U-Net denoising AE (Rician noise), L1 + SSIM, 80 epochs |
+| GAN | DCGAN, BCE, 6 epochs | Spectral-norm projection D, hinge loss, DiffAugment, EMA generator, 150 epochs, realism-filtered samples |
+
+### v1 results (single split, test-set-tuned — superseded)
+| Metric | E0 | E1 | E2 | E3 |
 | :--- | :---: | :---: | :---: | :---: |
-| **Accuracy** | **62.92%** | 59.55% | **62.92%** | 61.12% |
-| **Specificity** | 65.67% | 67.81% | 47.21% | **69.96%** *(Highest)* |
-| **Recall / Sensitivity** | 59.91% | 50.47% | **80.19%** *(Highest)* | 51.42% |
-| **F1-Score** | 0.6062 | 0.5431 | **0.6733** *(Highest)* | 0.5575 |
-| **AUC-ROC** | 0.6522 | 0.6223 | **0.6665** *(Highest)* | 0.6129 |
-| **Precision** | **61.35%** | 58.79% | 58.02% | 60.89% |
-
-### Key Experimental Insights:
-- **E0 (Baseline):** 62.92% accuracy, serving as the foundational baseline on raw preprocessed sMRI slices.
-- **E1 (GAN Augmentation):** Increased specificity to 67.81%, reducing false positive diagnoses.
-- **E2 (Autoencoder Enhancement):** Dramatically elevated Recall/Sensitivity to **80.19%** and F1-score to **0.6733**, correctly identifying 170 autistic cases with only 42 false negatives.
-- **E3 (Combined AE + GAN):** Achieved the highest specificity (**69.96%**), maximizing true negative discrimination.
+| Accuracy | 62.92% | 59.55% | 62.92% | 61.12% |
+| AUC-ROC | 0.6522 | 0.6223 | 0.6665 | 0.6129 |
 
 ---
 
@@ -41,9 +49,11 @@ The study systematically evaluates the individual and combined impact of GAN-bas
 ├── build_notebook.py           # Generator script for ablation_study_all_in_one.ipynb
 ├── cnn_model.py                # 2D SimpleCNN architecture definition
 ├── gan_model.py                # Conditional Generator & Discriminator for sMRI synthesis
-├── ae_model.py                 # Convolutional Autoencoder for image enhancement
+├── ae_model.py                 # U-Net denoising autoencoder for image enhancement
 ├── config.py                   # Global configuration & hyperparameters
-├── data_loader.py              # ABIDE dataset loader & stratified train/test split
+├── training.py                 # Shared CNN training + cross-validation protocol (E0–E3)
+├── compare_results.py          # Builds the final E0–E3 ablation table
+├── data_loader.py              # ABIDE loader, robust normalization & subject-wise CV folds
 ├── metrics.py                  # Evaluation metrics computation
 ├── train_e0_baseline.py        # E0: Baseline CNN training pipeline
 ├── train_e1_gan.py             # E1: GAN training & augmented CNN training
@@ -51,7 +61,7 @@ The study systematically evaluates the individual and combined impact of GAN-bas
 ├── train_e3_combined.py        # E3: Combined AE enhancement + GAN augmentation
 ├── utils.py                    # Plotting and utility helper functions
 ├── visualize_predictions.py    # Visual prediction generator on test MRI slices
-├── split_indices.pkl           # Exact stratified train/test split indices
+├── cv_folds.pkl                # Exact subject-wise 5-fold split (shared by E0–E3)
 ├── requirements.txt            # Project dependencies
 └── results/                    # All checkpoints, JSON metrics, and visual comparison plots
 ```
@@ -66,31 +76,21 @@ pip install -r requirements.txt
 ```
 
 ### 2. All-in-One GPU Execution (Kaggle / Colab)
-Upload `ablation_study_all_in_one.ipynb` directly to Kaggle (GPU T4 ×2) or Google Colab (T4 GPU). It features:
-- SE (Squeeze-and-Excitation) attention modules
-- Online data augmentation & Mixup training
-- Label smoothing & Youden's J threshold optimization
-- Full E0–E3 pipeline training in ~15–20 minutes
-
-To regenerate the notebook:
+Upload `ablation_study_all_in_one.ipynb` to Kaggle (GPU) with the `abushayid/abide-dataset` dataset attached and run all cells. The notebook embeds this repository's modules, so regenerate it after any code change:
 ```bash
 python build_notebook.py
 ```
+A full run (5 folds × E0–E3, including per-fold GAN and AE training) takes several hours on a T4 GPU. Training on CPU is not practical.
 
-### 3. Run Standalone Experiments (Local)
+### 3. Run Standalone Experiments
 ```bash
-# E0: Baseline CNN
-python train_e0_baseline.py --epochs 25
-
-# E1: GAN-Augmented CNN
-python train_e1_gan.py --gan_epochs 6 --cnn_epochs 15 --aug_samples 400
-
-# E2: Autoencoder-Enhanced CNN
-python train_e2_ae.py --ae_epochs 6 --cnn_epochs 15
-
-# E3: Combined AE + GAN CNN
-python train_e3_combined.py --cnn_epochs 15 --aug_samples 400
+python train_e0_baseline.py
+python train_e1_gan.py            # --gan_epochs 150 --synth_ratio 0.5
+python train_e2_ae.py             # --ae_epochs 80
+python train_e3_combined.py       # reuses the per-fold AE and GAN
+python compare_results.py         # final table: results/ablation_table.md
 ```
+Add `--folds 1` to any script for a quick single-fold check. Report final results with all folds.
 
 ### 4. Generate Visual Predictions
 ```bash

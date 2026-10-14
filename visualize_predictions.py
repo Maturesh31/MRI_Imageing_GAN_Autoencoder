@@ -4,19 +4,18 @@ import numpy as np
 import matplotlib.pyplot as plt
 from config import Config
 from cnn_model import SimpleCNN
-from data_loader import get_or_create_split, ABIDEDataset
+from data_loader import get_cv_folds, real_dataset
 
-def visualize_sample_predictions(model_name="e1_best_model.pth", save_name="E1_sample_predictions.png", title="E1 GAN-Augmented Model - Sample Test Predictions", num_samples=12):
+def visualize_sample_predictions(exp_id="E1", fold_idx=0, save_name="E1_sample_predictions.png", title="E1 GAN-Augmented Model - Sample Test Predictions", num_samples=12):
+    """Shows test-fold predictions of an experiment trained on raw slices (E0 or E1)."""
     device = Config.DEVICE
     print(f"[INFO] Using Device: {device}")
 
-    # 1. Load split data
-    split_data = get_or_create_split()
-    test_files = split_data["test_files"]
-    test_labels = split_data["test_labels"]
+    # 1. Load the CV fold
+    fold = get_cv_folds()[fold_idx]
 
     # 2. Load model
-    model_path = os.path.join(Config.RESULTS_DIR, model_name)
+    model_path = os.path.join(Config.RESULTS_DIR, exp_id, f"fold{fold_idx}_best_model.pth")
     if not os.path.exists(model_path):
         raise FileNotFoundError(f"Model checkpoint not found at {model_path}")
 
@@ -24,8 +23,8 @@ def visualize_sample_predictions(model_name="e1_best_model.pth", save_name="E1_s
     model.load_state_dict(torch.load(model_path, map_location=device))
     model.eval()
 
-    # 3. Create test dataset without full memory cache to run fast
-    test_dataset = ABIDEDataset(test_files, test_labels, cache_in_memory=False)
+    # 3. Test subjects of this fold
+    test_dataset = real_dataset(fold, "test")
 
     # 4. Predict on a diverse selection of test samples
     np.random.seed(Config.SEED)
@@ -79,7 +78,7 @@ def visualize_sample_predictions(model_name="e1_best_model.pth", save_name="E1_s
         color = "#1b5e20" if is_correct else "#b71c1c"  # Dark green / dark red
         status_text = "CORRECT" if is_correct else "WRONG"
 
-        ax.imshow(img, cmap="bone")
+        ax.imshow(img.T, cmap="bone", origin="lower")
         ax.set_title(
             f"True: {class_names[true_lbl]}\nPred: {class_names[pred_lbl]} ({prob*100:.1f}% ASD)\n[{status_text}]",
             fontsize=11,
@@ -102,4 +101,4 @@ def visualize_sample_predictions(model_name="e1_best_model.pth", save_name="E1_s
     print(f"[SUCCESS] Visual predictions saved to: {save_path}")
 
 if __name__ == "__main__":
-    visualize_sample_predictions(model_name="e1_best_model.pth", save_name="E1_sample_predictions.png", title="E1 GAN-Augmented Model - Sample Test Predictions")
+    visualize_sample_predictions(exp_id="E1", save_name="E1_sample_predictions.png", title="E1 GAN-Augmented Model - Sample Test Predictions")

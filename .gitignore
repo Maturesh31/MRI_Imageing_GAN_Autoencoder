@@ -25,3 +25,6 @@ ehthumbs.db
 Desktop.ini
 $RECYCLE.BIN/
 .DS_Store
+
+# Per-fold AE/GAN checkpoints (regenerated automatically)
+results/cache/
