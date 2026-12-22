@@ -41,7 +41,7 @@ class Config:
     AE_EPOCHS = 80
     AE_LR = 5e-4
     AE_NOISE_RANGE = (0.02, 0.08)  # Rician noise sigma range used during AE training
-    AE_BLEND = 1.0  # enhanced = x + AE_BLEND * (AE(x) - x); 1.0 = pure AE output
+    AE_BLEND = 0.6  # enhanced = x + AE_BLEND * (AE(x) - x); preserves 40% original cortical detail
 
     # Conditional GAN (E1, E3)
     GAN_EPOCHS = 150
@@ -50,8 +50,8 @@ class Config:
     GAN_LR_G = 1e-4
     GAN_LR_D = 4e-4
     GAN_EMA_DECAY = 0.999
-    GAN_SYNTH_RATIO = 0.5  # Synthetic slices added = ratio * real training slices
-    GAN_OVERSAMPLE = 3  # Generate N x candidates, keep the most realistic per class
+    GAN_SYNTH_RATIO = 0.25  # Synthetic slices added = ratio * real training slices
+    GAN_OVERSAMPLE = 4  # Generate N x candidates, keep the most realistic per class
 
     # Device
     DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")

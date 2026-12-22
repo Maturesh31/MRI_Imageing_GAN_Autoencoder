@@ -15,7 +15,8 @@ def add_gan_args(parser):
 
 def synthetic_images(fold_idx, fold, device, args, exp_id):
     """Train (or reuse) the fold's GAN on real training slices and return filtered synthetic slices."""
-    gan_loader = make_loader(real_dataset(fold, "train", augment=True), batch_size=Config.GAN_BATCH_SIZE, shuffle=True)
+    # DiffAugment already regularizes the discriminator; avoid pre-rotating borders into GAN targets.
+    gan_loader = make_loader(real_dataset(fold, "train", augment=False), batch_size=Config.GAN_BATCH_SIZE, shuffle=True)
     G, D = get_gan(fold_idx, fold, gan_loader, device, epochs=args.gan_epochs)
     n_per_class = int(round(len(fold["train_files"]) * args.synth_ratio / 2))
     images, labels = generate_filtered(G, D, n_per_class, device)

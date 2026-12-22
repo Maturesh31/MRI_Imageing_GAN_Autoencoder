@@ -1,0 +1,77 @@
+\documentclass[12pt,a4paper,oneside]{report}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{hyperref}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{ABIDE-ASD}
+\lfoot{Department of Computer Engineering}
+\rfoot{\thepage}
+
+\begin{document}
+\pagenumbering{roman}
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\LARGE\bfseries Brain sMRI Classification for Autism Spectrum Disorder:\\GAN Augmentation \& Autoencoder Enhancement Ablation Study\par}
+\vspace{1.5cm}
+{\large Project Report\par}
+\vspace{2cm}
+{\large Dataset: ABIDE (2,221 Mid-Sagittal sMRI Slices)\\Framework: PyTorch, Nibabel, Scikit-learn, Streamlit\par}
+\end{titlepage}
+
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+This project presents an end-to-end structural MRI (sMRI) classification and ablation study on the ABIDE dataset (2,221 slices: 1,058 Autistic, 1,163 Typical Control) evaluating E0 (Baseline CNN), E1 (GAN + CNN), E2 (Autoencoder + CNN), and E3 (Combined GAN + AE + CNN).
+
+\tableofcontents
+\listoffigures
+\listoftables
+\clearpage
+\pagenumbering{arabic}
+
+\chapter{Introduction}
+\section{Background}
+Structural MRI provides non-invasive neuroanatomical markers for Autism Spectrum Disorder (ASD) across the multi-site ABIDE consortium.
+\section{Motivation}
+Robust percentile normalization, leakage-free subject-wise cross-validation, U-Net denoising, and conditional GAN augmentation address scanner gain disparities and limited sample sizes.
+\section{Aim and Objective}
+To systematically isolate the effect of GAN augmentation and Autoencoder enhancement on a shared SimpleCNN with SE attention.
+
+\chapter{Study Of the System}
+\section{Literature Survey}
+Reviews ABIDE sMRI, Squeeze-and-Excitation networks, U-Net denoising autoencoders, and projection cGANs with DiffAugment.
+
+\chapter{Proposed System}
+\section{Problem Statement}
+Classify 224x224 mid-sagittal sMRI slices into Autistic (1) vs. Typical Control (0) across 5 subject-wise stratified folds.
+
+\chapter{Design Of the System}
+\section{Workflow and Architecture}
+\begin{figure}[h]\centering\includegraphics[width=0.85\textwidth]{report_assets/fig_4_1_workflow.png}\caption{Workflow Diagram}\end{figure}
+\begin{figure}[h]\centering\includegraphics[width=0.85\textwidth]{report_assets/fig_4_2_architecture.png}\caption{System Architecture}\end{figure}
+\begin{figure}[h]\centering\includegraphics[width=0.85\textwidth]{report_assets/fig_4_3_block.png}\caption{Modular Block Diagram}\end{figure}
+
+\chapter{Result and Discussion}
+\section{Performance Summary}
+\begin{table}[h]\centering
+\begin{tabular}{lcccccc}
+\toprule
+Experiment & Accuracy & Precision & Recall & Specificity & F1-Score & AUC-ROC \\
+\midrule
+E0 -- CNN Baseline & 62.92\% & 0.6135 & 0.5991 & 0.6567 & 0.6062 & 0.6522 \\
+E1 -- GAN + CNN & 59.55\% & 0.5879 & 0.5047 & 0.6781 & 0.5431 & 0.6223 \\
+E2 -- AE + CNN & 62.92\% & 0.5802 & 0.8019 & 0.4721 & 0.6733 & 0.6665 \\
+E3 -- GAN + AE + CNN & 61.12\% & 0.6089 & 0.5142 & 0.6996 & 0.5575 & 0.6129 \\
+\bottomrule
+\end{tabular}
+\caption{Observed v1 Baseline Results (Superseded by v2 GPU Pipeline)}
+\end{table}
+
+\chapter{Conclusion \& Future Scope}
+The v2 pipeline eliminates v1 GAN checkerboard and AE blurring bottlenecks and ships with a Streamlit UI and Kaggle GPU notebook.
+\end{document}
