@@ -124,7 +124,10 @@ def load_classifier(exp_id, fold_idx):
 
 @st.cache_resource
 def load_v2_autoencoder(fold_idx):
-    folds = get_cv_folds()
+    try:
+        folds = get_cv_folds()
+    except FileNotFoundError:
+        return None
     if fold_idx >= len(folds):
         return None
     fold = folds[fold_idx]
@@ -263,7 +266,18 @@ with tab_results:
 with tab_data:
     df_subj, has_manifest = load_subject_index()
     if df_subj.empty:
-        st.error("ABIDE dataset not found under `database/ABIDE/Combined Data`.")
+        st.info(
+            "Local ABIDE NIfTI files (`database/ABIDE/Combined Data`) are excluded from the Git repository "
+            "due to dataset size (~1.1 GB). Showing saved dataset summary figures below; upload a `.nii` / `.nii.gz` "
+            "slice in the **Live ASD Prediction** tab to run inference."
+        )
+        preview_p = os.path.join(Config.RESULTS_DIR, "preprocessing_preview.png")
+        dist_p = os.path.join(Config.BASE_DIR, "report_assets", "fig_5_5_dataset_dist.png")
+        dcols = st.columns(2)
+        if os.path.exists(preview_p):
+            dcols[0].image(preview_p, caption="Raw vs. 0.5–99.5% Percentile Normalized Slices", width="stretch")
+        if os.path.exists(dist_p):
+            dcols[1].image(dist_p, caption="ABIDE Class & Cohort Distribution (N = 2,221)", width="stretch")
     else:
         c1, c2, c3, c4 = st.columns(4)
         c1.metric("Total Slices", len(df_subj))
@@ -319,10 +333,13 @@ with tab_data:
 # ---------------------------------------------------------------------------
 with tab_infer:
     st.markdown("Run real-time CPU inference on an ABIDE test subject or an uploaded `.nii` / `.nii.gz` slice.")
+    df_subj, _ = load_subject_index()
+    has_local_data = not df_subj.empty
     ic1, ic2, ic3 = st.columns(3)
     inf_exp = ic1.selectbox("Experiment Model", ["E0", "E1", "E2", "E3"])
     inf_fold = ic2.selectbox("CV Fold Checkpoint (for v2)", [0, 1, 2, 3, 4])
-    source_mode = ic3.radio("Input Source", ["Pick from Dataset", "Upload .nii / .nii.gz"], horizontal=True)
+    source_options = ["Pick from Dataset", "Upload .nii / .nii.gz"] if has_local_data else ["Upload .nii / .nii.gz"]
+    source_mode = ic3.radio("Input Source", source_options, horizontal=True)
 
     model, ckpt_ver, ckpt_path = load_classifier(inf_exp, inf_fold)
     if model is None:
@@ -338,8 +355,7 @@ with tab_infer:
 
         raw_slice, norm_tensor, true_label_str = None, None, None
 
-        if source_mode == "Pick from Dataset":
-            df_subj, _ = load_subject_index()
+        if source_mode == "Pick from Dataset" and has_local_data:
             if not df_subj.empty:
                 if "cv_test_fold" in df_subj.columns:
                     pool = df_subj[df_subj["cv_test_fold"] == inf_fold]
